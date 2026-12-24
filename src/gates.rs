@@ -23,7 +23,7 @@ pub type Not<A> = <A as Bitstring>::Not;
 /// Note that this is designed to work for [`Bytes`], not individual bits! However, as bits can be
 /// interpreted as bytes, you can use this for single bits as well, though it may not give the
 /// desired output, and you should consider [`BitXor`] instead.
-pub type Xor<A, B> = Or<And<A, Not<B>>, And<Not<A>, B>>;
+pub type Xor<A, B> = <A as Bitstring>::Xor<B>;
 // Returns the bitwise `NAND` of the two given bitstrings.
 ///
 /// Note that this is designed to work for [`Bytes`], not individual bits! However, as bits can be

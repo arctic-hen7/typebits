@@ -84,6 +84,10 @@ pub trait Bitstring: IsB0 + sealed::SealedBitstring {
     type And<Other: Bitstring>: Bitstring;
     /// The bitwise `OR` of this bitstring with the given one.
     type Or<Other: Bitstring>: Bitstring;
+    /// The bitwise `XOR` of this bitstring with the given one. Like `AND` and `OR` (and unlike
+    /// `NOT`), this treats missing high bits as zeroes, so it is correct for bitstrings of
+    /// different widths.
+    type Xor<Other: Bitstring>: Bitstring;
     /// The bitwise `NOT` of this bitstring.
     type Not: Bitstring;
 
@@ -124,6 +128,8 @@ impl<H: Bitstring, B: Bit> Bitstring for Tape<H, B> {
     type And<Other: Bitstring> =
         <Tape<H::And<Other::Head>, B::And<Other::Lsb>> as Bitstring>::Trimmed;
     type Or<Other: Bitstring> = <Tape<H::Or<Other::Head>, B::Or<Other::Lsb>> as Bitstring>::Trimmed;
+    type Xor<Other: Bitstring> =
+        <Tape<H::Xor<Other::Head>, crate::BitXor<B, Other::Lsb>> as Bitstring>::Trimmed;
     type Not = <Tape<H::Not, B::Not> as Bitstring>::Trimmed;
 
     // TODO: Compile-time or const way of doing this?
@@ -147,6 +153,9 @@ impl<B: Bit> Bitstring for B {
     // ORing two equal-length tapes, or two tapes where the longer one comes first, will add a
     // leading zero.
     type Or<Other: Bitstring> = <Tape<Other::Head, B::Or<Other::Lsb>> as Bitstring>::Trimmed;
+    // As with OR, the other bitstring's higher bits are XORed with implicit zeroes, so kept
+    type Xor<Other: Bitstring> =
+        <Tape<Other::Head, crate::BitXor<B, Other::Lsb>> as Bitstring>::Trimmed;
     type Not = B::Not;
 
     #[cfg(feature = "alloc")]
@@ -206,4 +215,15 @@ fn bitstrings() {
 
     type T910 = crate::bs!(1, 1, 1, 0, 0, 0, 1, 1, 1, 0);
     assert_eq!(T910::UNSIGNED, 910);
+
+    // XOR is correct across widths (these were wrong when it was derived from NOT, which only
+    // covers its operand's own width)
+    type T6 = crate::bs!(1, 1, 0);
+    type T4 = crate::bs!(1, 0, 0);
+    assert_eq!(<Xor<T6, T10> as Bitstring>::UNSIGNED, 4);
+    assert_eq!(<Xor<T10, T6> as Bitstring>::UNSIGNED, 4);
+    assert_eq!(<Xor<T4, B1> as Bitstring>::UNSIGNED, 5);
+    assert_eq!(<Xor<B1, T4> as Bitstring>::UNSIGNED, 5);
+    assert_eq!(<Xor<T101, T101> as Bitstring>::UNSIGNED, 0);
+    assert_eq!(<Xor<T910, T101> as Bitstring>::UNSIGNED, 910 ^ 5);
 }
